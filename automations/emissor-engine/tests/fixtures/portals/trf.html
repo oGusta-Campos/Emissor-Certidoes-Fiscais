@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<body>
+  <main id="app">Carregando…</main>
+  <template id="trf-form">
+    <main id="request">
+      <label for="type">Tipo de Certidão</label>
+      <button id="type" role="combobox" aria-label="Tipo de Certidão">Selecione</button>
+      <output id="selected-type"></output>
+      <label for="organs">Órgão(s)</label>
+      <input id="organs" formcontrolname="orgaoControl" role="combobox" aria-label="Órgão(s)">
+      <div id="selected-organs"></div>
+      <input id="cpf-radio" type="radio" name="document" value="1">
+      <label for="cpf-radio">CPF</label>
+      <input id="cnpj-radio" type="radio" name="document" value="2">
+      <label for="cnpj-radio">CNPJ</label>
+      <div id="document-field">
+        <label for="cpf">CPF</label>
+        <input id="cpf" formcontrolname="cpf" placeholder="Ex. 000.000.000-00">
+      </div>
+      <button id="emit">Emitir Certidão</button>
+    </main>
+  </template>
+  <script>
+    window.emitClicks = 0;
+    window.printClicks = 0;
+    const options = [
+      'Cível',
+      'TRIBUNAL REGIONAL FEDERAL DA 1ª REGIÃO (2º Grau)',
+      'SEÇÃO JUDICIÁRIA DO ESTADO DE GOIÁS'
+    ];
+    function initializeForm() {
+      document.querySelector('#app').replaceChildren(
+        document.querySelector('#trf-form').content.cloneNode(true)
+      );
+      const type = document.querySelector('#type');
+      const organs = document.querySelector('#organs');
+      const cpfRadio = document.querySelector('#cpf-radio');
+      const cnpjRadio = document.querySelector('#cnpj-radio');
+      cpfRadio.checked = true;
+      cpfRadio.addEventListener('change', () => {
+        if (!cpfRadio.checked) return;
+        document.querySelector('#document-field').innerHTML = `
+          <label for="cpf">CPF</label>
+          <input id="cpf" formcontrolname="cpf" placeholder="Ex. 000.000.000-00">`;
+      });
+      // Angular Material only replaces the reactive document field after a real click.
+      cnpjRadio.addEventListener('click', () => {
+        if (!cnpjRadio.checked) return;
+        document.querySelector('#document-field').innerHTML = `
+          <label for="cnpj">CNPJ</label>
+          <input id="cnpj" formcontrolname="cnpj" placeholder="Ex. 00.000.000/0000-00">`;
+      });
+      function showOptions(values) {
+        document.querySelector('#options')?.remove();
+        const container = document.createElement('div');
+        container.id = 'options';
+        values.forEach(value => {
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.setAttribute('role', 'option');
+          option.textContent = value;
+          if (window.organOptionsHaveBadges && value !== 'Cível') {
+            const row = document.createElement('div');
+            row.className = 'orgao-option-row';
+            const badge = document.createElement('span');
+            badge.className = 'orgao-badge-chip';
+            badge.textContent = value.startsWith('TRIBUNAL') ? ' 2º Grau ' : ' 1º Grau ';
+            const name = document.createElement('span');
+            name.className = 'orgao-option-label';
+            name.textContent = value;
+            row.append(badge, name);
+            option.replaceChildren(row);
+          }
+          option.onclick = () => {
+            if (value === 'Cível') document.querySelector('#selected-type').textContent = value;
+            else {
+              const chip = document.createElement('span');
+              chip.className = 'selected-organ';
+              const label = document.createElement('span');
+              label.className = 'selected-organ-label';
+              label.textContent = value;
+              chip.append(label);
+              if (window.organChipHasTrailingAction) {
+                const remove = document.createElement('button');
+                remove.textContent = 'cancel';
+                chip.append(remove);
+              }
+              document.querySelector('#selected-organs').append(chip);
+              organs.value = '';
+              if (
+                window.resetCpfAfterLastOrganSelection
+                && document.querySelectorAll('#selected-organs .selected-organ').length === 2
+              ) {
+                setTimeout(() => {
+                  document.querySelector('#cpf').value = '';
+                }, 0);
+              }
+            }
+            container.remove();
+          };
+          container.append(option);
+        });
+        document.body.append(container);
+      }
+      type.onclick = () => showOptions(['Cível']);
+      organs.addEventListener('input', () => {
+        showOptions(options.filter(value => value !== 'Cível' && value.includes(organs.value)));
+      });
+      organs.addEventListener('blur', () => {
+        if (!window.resetOrganSearchOnBlur) return;
+        document.querySelector('#options')?.remove();
+        organs.value = '';
+      });
+      document.querySelector('#emit').onclick = () => {
+        window.emitClicks += 1;
+        document.querySelector('#request').innerHTML = '<a id="print" href="#">Imprimir</a>';
+        document.querySelector('#print').onclick = event => {
+          event.preventDefault();
+          window.printClicks += 1;
+        };
+      };
+    }
+    setTimeout(initializeForm, 75);
+  </script>
+</body>
+</html>

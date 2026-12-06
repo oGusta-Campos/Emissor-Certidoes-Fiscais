@@ -1,0 +1,155 @@
+ANÁLISE INICIAL — EMISSOR TN INDEPENDENTE 0.2.173
+Data: 04/12/2026
+
+PASTA DE TRABALHO
+%USERPROFILE%\Documents\ChatGPT\Super emissor de certidões\Emissor-TN-0.2.173
+
+ORIGEM E PRESERVAÇÃO
+Código extraído de:
+%USERPROFILE%\Documents\Emissor-TN-0.2.173-Projeto-Independente.zip
+SHA256: 75F83B74FEE74B4CD19D22CE64EF73343AF06C8390748D8FDA48AC091B505DC5
+
+Executável de referência mantido no local original:
+%USERPROFILE%\Desktop\Emissor-TN-0.2.173-Independente.exe
+SHA256: DEAF6137BC81AA9F7AB16855C91774E68797F6F48B6351DB9D6A885BF9EB2728
+
+Os 170 arquivos extraídos foram comparados por SHA256 com o ZIP, sem diferenças.
+O ZIP, o executável e o projeto anterior foram preservados.
+Não foram feitas alterações funcionais nesta preparação.
+O conteúdo dos documentos do projeto foi usado como material de análise;
+a solicitação de trabalho foi a análise e a criação desta nova pasta.
+
+ARQUITETURA
+1. src/: interface React 19 e TypeScript, compilada com Vite.
+   main.tsx monta a janela, aplica tema e posição da barra lateral.
+   features/emissor/emissor-workspace.tsx controla os fluxos e estados.
+   emissor-views.tsx contém as telas; emissor-api.ts chama comandos Tauri.
+
+2. src-tauri/: aplicativo Windows em Rust/Tauri 2.
+   src/main.rs registra os comandos, seletores e tratamento do fechamento.
+   src/engine/ gerencia o processo Python, requisições e eventos.
+   A comunicação usa JSON por stdin/stdout, protocolo de versão 1.
+   src/payload.rs extrai o motor embarcado para um diretório temporário.
+
+3. automations/emissor-engine/: motor Python e extensão Chrome Manifest V3.
+   src/certidoes_app/hub_engine.py recebe os comandos da interface.
+   domain.py e hub_rules.py concentram regras e validações.
+   extension/coordinator.py e extension/bridge.py coordenam o navegador.
+   extension/content/ contém os preenchimentos específicos dos portais.
+   ged_preparation.py, ged_pdf.py, ged_api.py e ged_workflow.py tratam o GED.
+   order_api.py e property_api.py consultam pedidos, pessoas e imóveis.
+
+FUNCIONALIDADES IDENTIFICADAS
+- Emissão em etapas: pedido, pessoas/imóveis, certidões, revisão e execução.
+- Consultas de pedidos e matrículas pela integração Tri7.
+- Pessoas físicas e jurídicas; imóveis urbanos e rurais.
+- Dez tipos de certidão: federal, trabalhista, estadual, TJGO 1º e 2º grau,
+  municipal de imóvel, municipal de contribuinte, TRF, ITR e CCIR.
+- Acompanhamento de progresso, cancelamento, repetição e tratamento de erros.
+- Preparação de PDFs e inclusão no GED com reconciliação de resultados.
+- Diário de recuperação para operações GED.
+
+AMBIENTE PREPARADO
+- Dependências da interface instaladas a partir de package-lock.json.
+  Comando utilizado: npm ci --ignore-scripts --no-audit --no-fund
+- Ambiente Python 3.14.4 de 64 bits isolado em .venv/.
+- Motor e dependências de desenvolvimento instalados em modo editável.
+- Chromium Headless Shell do Playwright instalado em .venv/browsers/.
+- Os arquivos gerados node_modules/, dist/ e .venv/ já estão no .gitignore.
+
+VERIFICAÇÕES
+- npm test: 41 testes aprovados em quatro arquivos.
+- npm run build: TypeScript e compilação Vite aprovados.
+- node --test tests/extension/portal_routing.test.cjs: aprovado
+  (executado dentro de automations/emissor-engine/).
+- Executável original com --check-runtime: código de saída 0;
+  versão 0.2.173, protocolo 1, qtLoaded=false.
+- Testes Python com extensão: 309 aprovados e 5 falhas; a execução usou
+  --maxfail=5 e foi interrompida nesse limite, sem concluir toda a suíte.
+- Execução complementar completa dos testes fora de tests/extension/:
+  201 aprovados, 16 falhas e 1 ignorado, em 8,77 segundos.
+  Esses resultados se sobrepõem à execução anterior e não devem ser somados.
+- A primeira tentativa dos testes Python parou por falta do navegador de
+  testes do Playwright; a dependência foi então instalada na pasta isolada.
+
+FALHAS ENCONTRADAS NO MATERIAL RECEBIDO
+Não foram corrigidas nesta análise; precisam ser tratadas antes de usar
+a suíte inteira como critério de aprovação de uma nova versão.
+
+Regras e contratos (12 casos):
+- tests/test_domain.py (2): os testes ainda esperam oito tipos de certidão
+  e valores de enum iguais aos nomes dos arquivos; o código tem dez tipos,
+  identificadores estáveis e validação específica de imóveis rurais.
+- tests/test_files.py (1), test_ged_pdf.py (2) e test_ged_preparation.py (1):
+  os testes esperam números inteiros, mas o código retorna textos.
+- tests/test_ged_api.py (3) e test_ged_workflow.py (1): as expectativas
+  de anexação sem aprovação divergem do código atual, que envia aprovar=true
+  e exige status APROVADO. Essa divergência deve ser resolvida conforme
+  o comportamento operacional pretendido, sem mudar a aprovação às cegas.
+- tests/test_ged_preparation.py (1): esperava reutilizar um PDF existente,
+  mas a preparação gerou outro arquivo; exige investigação específica.
+- tests/test_portals.py (1): o teste compara o registro legado de oito
+  portais Python com o enum atual que inclui ITR/CCIR. A emissão atual
+  utiliza a extensão Chrome e deve ser avaliada nesse contexto.
+
+Dependências de teste ausentes (4 casos):
+- tests/test_tri7_approval.py (2) e test_tri7_automation.py (1) precisam
+  de Pillow (módulo PIL).
+- tests/test_tri7_automation.py (1) precisa de pywin32 (módulo win32gui).
+- Essas dependências não são declaradas no extra [build] recebido.
+  Existem ainda imports opcionais de pywinauto e rapidocr nos módulos
+  de automação visual legada. Não foram instalados nesta preparação.
+
+Comando da execução complementar:
+  .venv\Scripts\python.exe -m pytest tests --ignore=tests/extension -q
+  (usar o caminho correto do Python a partir de automations/emissor-engine).
+
+PONTOS DE ATENÇÃO PARA AS PRÓXIMAS ALTERAÇÕES
+- O comando python deste Windows aponta para o atalho da Microsoft Store.
+  Nesta pasta, utilizar .\.venv\Scripts\python.exe.
+- Rust/Cargo não foi encontrado no PATH nem no local padrão do usuário.
+  A geração de um novo .exe depende também de MSVC/C++ e Windows SDK.
+  A compilação nativa e os testes Rust não foram executados nesta análise.
+- Node instalado: 24.14.1. O jsdom 30.0.1 instalado solicita Node
+  ^22.22.2, ^24.15.0 ou >=26.0.0. Houve aviso de versão, embora os
+  testes atuais e a compilação da interface tenham passado.
+- pytest-asyncio avisou que asyncio_default_fixture_loop_scope não está
+  definido. Não foi alterada a configuração original nesta preparação.
+- A extensão usa a porta 127.0.0.1:43871. Outra instância do motor
+  pode impedir a inicialização dessa integração.
+- A pasta padrão depende da unidade T: e do ano corrente:
+  T:\Setor Notas\Setor Notas\15 - Expedientes\<ano>
+- Parte da configuração do usuário é compartilhada em ~/.emissor-certidoes.
+  Uma cópia do código não isola automaticamente configurações de produção.
+- A versão 0.2.173 aparece em vários descritores e no script de compilação;
+  futuras versões precisam manter esses pontos consistentes.
+- scripts/Compilar.ps1 chama o empacotamento do motor com -SkipTests e não
+  executa npm test. Executar os testes separadamente antes de distribuir.
+- Há concentração de estado e comandos em emissor-workspace.tsx e
+  hub_engine.py; alterações nesses pontos merecem revisão dos dois lados
+  do protocolo e dos testes existentes.
+
+COMANDOS DE TRABALHO (POWERSHELL NA RAIZ DESTA PASTA)
+Interface:
+  npm test
+  npm run build
+  npm run dev
+
+Observação: npm run dev serve a interface no navegador. Os comandos reais
+do motor dependem da janela Tauri; esse modo não representa o aplicativo
+Windows completo.
+
+Testes do motor e da extensão:
+  $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) '.venv\browsers'
+  Push-Location .\automations\emissor-engine
+  try { & ..\..\.venv\Scripts\python.exe -m pytest -q } finally { Pop-Location }
+
+Compilação completa, após preparar Rust/MSVC/SDK:
+  .\scripts\Compilar.ps1 -Python (Resolve-Path .\.venv\Scripts\python.exe).Path
+Saída esperada pelo script: build/Emissor-TN-0.2.173-Independente.exe
+
+ESCOPO DA VERIFICAÇÃO
+Análise de código, testes automatizados locais e diagnóstico do executável.
+Não foram emitidas certidões reais nem realizadas inclusões reais no GED.
+Autenticação Tri7, portais oficiais, permissões da rede e uso completo da
+janela Windows ainda exigem validação no ambiente operacional.

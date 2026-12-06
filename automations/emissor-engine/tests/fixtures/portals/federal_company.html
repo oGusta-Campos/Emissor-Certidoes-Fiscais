@@ -1,0 +1,22 @@
+<!doctype html>
+<html><body>
+  <br-input name="niContribuinte" label="CNPJ">
+    <input name="niContribuinte" placeholder="Informe o CNPJ" aria-invalid="true">
+  </br-input>
+  <button type="submit">Emitir Certidão</button>
+  <script>
+    window.cnpjKeyupDigits = [];
+    window.cnpjInputValues = [];
+    const cnpjInput = document.querySelector('input[name="niContribuinte"]');
+    cnpjInput.addEventListener('input', event => {
+      window.cnpjInputValues.push(event.target.value);
+    });
+    cnpjInput.addEventListener('keyup', event => {
+      if (/^\d$/.test(event.key)) window.cnpjKeyupDigits.push(event.key);
+      if (
+        window.cnpjKeyupDigits.length === 14
+        && event.target.value.replace(/\D/g, '').length === 14
+      ) setTimeout(() => event.target.setAttribute('aria-invalid', 'false'), 75);
+    });
+  </script>
+</body></html>

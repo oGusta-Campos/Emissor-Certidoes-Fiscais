@@ -1,0 +1,42 @@
+<!doctype html>
+<html><body>
+  <section id="query">
+    <label>CCI <input id="cci" ng-model="cci"></label>
+    <label>Inscrição <input id="registration" ng-model="registration"></label>
+    <label>CPF/CNPJ <input id="cpfCnpj" required ng-model="cpfCnpj"></label>
+    <label>Conta de água <input id="water" ng-model="water"></label>
+    <button id="search" type="button" title="Pesquisar">PESQUISAR</button>
+  </section>
+  <div id="grid" class="ui-grid"><span>Nenhum registro</span></div>
+  <div id="grid-count">0 sel. / 0 reg.</div>
+  <label><input id="debts" type="radio" name="certificate" value="1">Débitos (CND)</label>
+  <label><input id="entries" type="radio" name="certificate" value="2" checked>Lançamentos</label>
+  <label><input id="digital" type="checkbox" checked>Certificado digital</label>
+  <button id="print" type="button">IMPRIMIR CERTIDÃO</button>
+  <script>
+    window.searchClicks = 0;
+    window.printClicks = 0;
+    window.rowClicks = 0;
+    document.querySelector("#search").addEventListener("click", () => {
+      window.searchClicks += 1;
+      if (window.noMunicipalResults) {
+        const dialog = document.createElement("div");
+        dialog.setAttribute("role", "dialog");
+        dialog.textContent = "Nenhum registro encontrado";
+        document.body.appendChild(dialog);
+        return;
+      }
+      document.querySelector("#grid").innerHTML = `
+        <button class="ui-grid-row">Imóvel A</button>
+        <button class="ui-grid-row">Imóvel B</button>
+      `;
+      document.querySelectorAll(".ui-grid-row").forEach(row => {
+        row.addEventListener("click", () => window.rowClicks += 1);
+      });
+      document.querySelector("#grid-count").textContent = "1 sel. / 2 reg.";
+    });
+    document.querySelector("#print").addEventListener("click", () => {
+      window.printClicks += 1;
+    });
+  </script>
+</body></html>

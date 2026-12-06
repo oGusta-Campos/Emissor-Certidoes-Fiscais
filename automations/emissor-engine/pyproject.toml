@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emissor-hub-engine"
+version = "0.2.179"
+requires-python = ">=3.11"
+dependencies = ["pypdf>=6,<7", "cryptography>=44,<50"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6,<7", "pytest>=8,<10", "pytest-asyncio>=0.24,<2", "playwright>=1.50,<2"]
+
+[project.scripts]
+emissor-hub-engine = "certidoes_app.hub_engine:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
