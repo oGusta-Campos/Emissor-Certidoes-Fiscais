@@ -1,0 +1,33 @@
+Alerta de extensão em uso — 04/12/2026
+
+Solicitação: distinguir a conexão ocupada por outra sessão do Emissor
+da extensão simplesmente desconectada.
+
+Comportamento: detectar a ponte local já ocupada, manter a outra sessão
+intacta e mostrar “Extensão em uso por outra sessão”, com instrução para
+fechar o outro Emissor e ação “Tentar novamente”.
+
+Decisão técnica: impedir o compartilhamento da porta no Windows e
+reconhecer a resposta existente da ponte sem autenticar nem alterar
+seu estado. Uma porta usada por outro serviço mantém erro genérico.
+O protocolo existente de erros será reutilizado, sem alterar a extensão.
+
+Alternativas: mudar apenas o texto não resolve a disputa da porta;
+encerrar a outra sessão automaticamente pode interromper o trabalho.
+
+Plano:
+1. Acrescentar testes de concorrência na ponte e de alerta/retentativa.
+2. Executá-los antes da implementação, observando as falhas esperadas.
+3. Implementar posse exclusiva da porta, erro tipado e alerta na interface.
+4. Verificar testes afetados, suíte geral e build da interface.
+5. Registrar limitações de compilação do executável Windows.
+
+A pasta de trabalho foi criada separadamente a partir do ZIP original;
+o executável em uso não será alterado por estas edições de código.
+O Git pai não tem commits; o ZIP original é a referência de comparação.
+
+Resultado: código implementado; testes RED→GREEN confirmados para o novo
+comportamento. Interface 43/43 e build aprovados. Suíte Python completa:
+463 aprovados, 16 falhas preexistentes e 1 ignorado. Revisão independente
+sem achados acionáveis. Compilação nativa pendente por falta de toolchain;
+o executável original foi preservado. Ver docs/ALTERACAO-EXTENSAO-EM-USO.txt.

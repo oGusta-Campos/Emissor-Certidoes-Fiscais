@@ -1,0 +1,44 @@
+:root {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-synthesis: none;
+  color-scheme: dark;
+  --root: #0b1119;
+  --raised: #111a25;
+  --soft: #131e2a;
+  --border: #253345;
+  --text: #eef6f8;
+  --muted: #718699;
+  --subtle: #7d91a3;
+  --accent: #58d9d7;
+  --accent-2: #37b9d0;
+  --accent-2-text: #37b9d0;
+  --status: #6de4ba;
+  --status-bg: #112b29;
+  --status-border: #1e4841;
+  --sidebar: #0e1721;
+  --tile-shadow: rgba(0, 0, 0, .24);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --root: #f7f4ed;
+  --raised: #fffdf9;
+  --soft: #f0edf9;
+  --border: #dddde8;
+  --text: #252744;
+  --muted: #666778;
+  --subtle: #6e6d79;
+  --accent: #4d4aa7;
+  --accent-2: #f06c61;
+  --accent-2-text: #b54841;
+  --status: #3d7862;
+  --status-bg: #e4f1e9;
+  --status-border: #cfe6da;
+  --sidebar: linear-gradient(180deg, #34357d, #292b68);
+  --tile-shadow: rgba(45, 45, 91, .11);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--root); color: var(--text); }
+:root[data-sidebar-side="left"] .emissor-workspace { flex-direction: row; }
+:root[data-sidebar-side="left"] .emissor-sidebar { border-left: 0; border-right: 1px solid var(--border); }

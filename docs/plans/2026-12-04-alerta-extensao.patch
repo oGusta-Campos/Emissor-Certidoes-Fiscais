@@ -1,0 +1,365 @@
+--- a/automations/emissor-engine/src/certidoes_app/extension/bridge.py
++++ b/automations/emissor-engine/src/certidoes_app/extension/bridge.py
+@@ -2,16 +2,21 @@
+ 
+ import hmac
+ import json
++import os
+ import secrets
++import socket
+ import threading
+ import time
+ import uuid
+ from collections import deque
+ from http import HTTPStatus
++from http.client import HTTPException
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ from pathlib import Path
+ from typing import Any
+ from urllib.parse import parse_qs, urlparse
++from urllib.error import HTTPError
++from urllib.request import ProxyHandler, build_opener
+ 
+ from certidoes_app.domain import CertificateKind
+ from certidoes_app.extension.protocol import (
+@@ -29,6 +34,43 @@
+     (extension_directory() / "connection.json").read_text(encoding="utf-8")
+ )["client_key"]
+ MAX_EVENT_BYTES = 64 * 1024
++
++
++class ExtensionInUseError(OSError):
++    """Another Emissor owns the local extension bridge."""
++
++
++class _ExclusiveBridgeServer(ThreadingHTTPServer):
++    # On Windows, SO_REUSEADDR permits two Emissor instances to bind the same
++    # address. Each then sees only part of the extension's polling traffic.
++    allow_reuse_address = os.name != "nt"
++    allow_reuse_port = False
++
++    def server_bind(self) -> None:
++        if os.name == "nt":
++            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
++        super().server_bind()
++
++
++def _another_emissor_owns_bridge(host: str, port: int) -> bool:
++    if not port:
++        return False
++    # Both old and new Emissor bridges reject this unauthenticated request.
++    # Do not open a session: that would mark the other instance as connected.
++    opener = build_opener(ProxyHandler({}))
++    try:
++        with opener.open(f"http://{host}:{port}/v1/session", timeout=0.5):
++            return False
++    except HTTPError as error:
++        with error:
++            if error.code != HTTPStatus.FORBIDDEN:
++                return False
++            try:
++                return json.loads(error.read(1024)) == {"error": "Cliente não autorizado"}
++            except (OSError, ValueError, HTTPException):
++                return False
++    except (OSError, HTTPException):
++        return False
+ 
+ 
+ class LocalExtensionBridge:
+@@ -254,7 +296,16 @@
+                 self.end_headers()
+                 self.wfile.write(body)
+ 
+-        server = ThreadingHTTPServer((self.host, self._requested_port), RequestHandler)
++        try:
++            server = _ExclusiveBridgeServer((self.host, self._requested_port), RequestHandler)
++        except OSError as error:
++            if _another_emissor_owns_bridge(self.host, self._requested_port):
++                raise ExtensionInUseError(
++                    "Outra sessão do Emissor está usando a extensão. "
++                    "Feche o Emissor no HUB ou a outra janela do Emissor "
++                    "e clique em Tentar novamente."
++                ) from error
++            raise
+         server.daemon_threads = True
+         thread = threading.Thread(target=server.serve_forever, name="extension-bridge", daemon=True)
+         self._server = server
+--- a/automations/emissor-engine/src/certidoes_app/hub_engine.py
++++ b/automations/emissor-engine/src/certidoes_app/hub_engine.py
+@@ -17,6 +17,7 @@
+ from certidoes_app.bootstrap import build_services
+ from certidoes_app.credentials_access import credentials_access_password_is_valid
+ from certidoes_app.domain import CertificateKind, EmissionStatus, PropertyScope, PropertyType, certificate_label, certificate_number, certificate_order, eligible_items, holder_key
++from certidoes_app.extension.bridge import ExtensionInUseError
+ from certidoes_app.ged_api import Tri7GedApiClient
+ from certidoes_app.ged_preparation import prepare_ged_documents
+ from certidoes_app.ged_workflow import GedWorkflow
+@@ -650,6 +651,9 @@
+             server.write({"protocolVersion": 1, "type": "error", "error": {"code": "PACKAGE_BUSY", "message": "O pacote está em uso ou sendo atualizado; tente novamente após a conclusão."}})
+             return 3
+         try: engine.services.start()
++        except ExtensionInUseError as error:
++            server.write({"protocolVersion": 1, "type": "error", "error": {"code": "EXTENSION_IN_USE", "message": str(error)}})
++            return 3
+         except OSError:
+             server.write({"protocolVersion": 1, "type": "error", "error": {"code": "BRIDGE_CONFLICT", "message": "A porta da extensão do Emissor está em uso. Feche a outra instância do Emissor TN e tente novamente."}})
+             return 3
+--- a/automations/emissor-engine/tests/extension/test_bridge.py
++++ b/automations/emissor-engine/tests/extension/test_bridge.py
+@@ -69,6 +69,107 @@
+         return json.load(response)["token"]
+ 
+ 
++def test_second_emissor_reports_extension_in_use_without_connecting_or_stopping_owner(bridge):
++    contender = LocalExtensionBridge(port=bridge.port)
++    try:
++        with pytest.raises(OSError) as raised:
++            contender.start()
++        assert type(raised.value).__name__ == "ExtensionInUseError"
++        assert not bridge.is_connected(), "The diagnostic must not impersonate the extension"
++        assert open_session(bridge)
++        assert bridge.is_connected()
++    finally:
++        contender.close()
++
++
++def test_bridge_can_retry_after_the_other_session_closes():
++    owner = LocalExtensionBridge(port=0)
++    owner.start()
++    contender = LocalExtensionBridge(port=owner.port)
++    try:
++        with pytest.raises(OSError):
++            contender.start()
++        owner.close()
++        contender.start()
++        assert open_session(contender)
++    finally:
++        owner.close()
++        contender.close()
++
++
++def test_unrelated_port_owner_is_not_reported_as_another_emissor():
++    import socket
++
++    with socket.socket() as owner:
++        owner.bind(("127.0.0.1", 0))
++        owner.listen()
++        contender = LocalExtensionBridge(port=owner.getsockname()[1])
++        try:
++            with pytest.raises(OSError) as raised:
++                contender.start()
++            assert type(raised.value).__name__ != "ExtensionInUseError"
++        finally:
++            contender.close()
++
++
++def test_recognizes_the_legacy_hub_bridge_even_when_it_allows_address_reuse():
++    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++
++    requests = []
++
++    class LegacyHandler(BaseHTTPRequestHandler):
++        def do_GET(self):
++            requests.append(self.path)
++            body = json.dumps({"error": "Cliente não autorizado"}).encode()
++            self.send_response(403)
++            self.send_header("Content-Length", str(len(body)))
++            self.end_headers()
++            self.wfile.write(body)
++
++        def log_message(self, *_args):
++            pass
++
++    owner = ThreadingHTTPServer(("127.0.0.1", 0), LegacyHandler)
++    worker = threading.Thread(target=owner.serve_forever, daemon=True)
++    worker.start()
++    contender = LocalExtensionBridge(port=owner.server_address[1])
++    try:
++        with pytest.raises(OSError) as raised:
++            contender.start()
++        assert type(raised.value).__name__ == "ExtensionInUseError"
++        assert requests == ["/v1/session"]
++    finally:
++        contender.close()
++        owner.shutdown()
++        owner.server_close()
++        worker.join(timeout=2)
++
++
++def test_invalid_response_from_unrelated_port_owner_preserves_the_bind_error():
++    import socket
++
++    with socket.socket() as owner:
++        owner.bind(("127.0.0.1", 0))
++        owner.listen()
++
++        def respond():
++            connection, _address = owner.accept()
++            with connection:
++                connection.recv(4096)
++                connection.sendall(b"UNRELATED PROTOCOL\r\n\r\n")
++
++        worker = threading.Thread(target=respond, daemon=True)
++        worker.start()
++        contender = LocalExtensionBridge(port=owner.getsockname()[1])
++        try:
++            with pytest.raises(OSError) as raised:
++                contender.start()
++            assert type(raised.value).__name__ != "ExtensionInUseError"
++        finally:
++            contender.close()
++            worker.join(timeout=2)
++
++
+ def test_session_rejects_unknown_origin(bridge: LocalExtensionBridge) -> None:
+     with pytest.raises(HTTPError) as raised:
+         send(
+--- a/automations/emissor-engine/tests/test_hub_engine.py
++++ b/automations/emissor-engine/tests/test_hub_engine.py
+@@ -400,6 +400,37 @@
+     assert packets[0]["error"]["code"] == "INVALID_REQUEST"
+ 
+ 
++def test_main_recognizes_another_emissor_without_connecting_to_or_stopping_it(tmp_path):
++    from certidoes_app.extension.bridge import LocalExtensionBridge
++
++    owner = LocalExtensionBridge(port=0)
++    owner.start()
++    environment = {
++        **os.environ,
++        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
++        "USERPROFILE": str(tmp_path),
++        "SYNC_HUB_ENGINE_TEST_MODE": "1",
++        "SYNC_HUB_ENGINE_TEST_BRIDGE_PORT": str(owner.port),
++        "SYNC_HUB_ENGINE_LEASE_PATH": str(tmp_path / "lease"),
++        "SYNC_HUB_ENGINE_JOURNAL_PATH": str(tmp_path / "journal"),
++    }
++    try:
++        result = subprocess.run(
++            [sys.executable, "-m", "certidoes_app.hub_engine", "--hub-engine"],
++            input="", text=True, encoding="utf-8", env=environment,
++            capture_output=True, timeout=20,
++        )
++        packets = list(map(json.loads, result.stdout.splitlines()))
++        assert result.returncode == 3
++        assert len(packets) == 1
++        assert packets[0]["error"]["code"] == "EXTENSION_IN_USE"
++        assert "Outra sessão do Emissor" in packets[0]["error"]["message"]
++        assert not owner.is_connected()
++        assert owner._server is not None
++    finally:
++        owner.close()
++
++
+ def test_main_port_conflict_emits_fatal_without_ready_or_killing_owner(tmp_path):
+     import socket
+     owner = socket.socket()
+--- a/src/features/emissor/emissor-connection-status.tsx
++++ b/src/features/emissor/emissor-connection-status.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef, useState } from "react";
+ 
+-export function ConnectionStatus({ label, connected, detail, action, enabled, active, onAction }: {
+-  label: string; connected: boolean | null; detail?: string; action: string; enabled: boolean; active: boolean; onAction(): void;
++export function ConnectionStatus({ label, connected, detail, errorStatus, action, enabled, active, onAction }: {
++  label: string; connected: boolean | null; detail?: string; errorStatus?: string; action: string; enabled: boolean; active: boolean; onAction(): void;
+ }) {
+   const [open, setOpen] = useState(false);
+   const root = useRef<HTMLDivElement>(null);
+@@ -18,7 +18,7 @@
+     document.addEventListener("keydown", keyboard);
+     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("focusin", outside); document.removeEventListener("keydown", keyboard); };
+   }, [open]);
+-  const status = connected === null ? "verificando…" : connected ? "conectada" : "com erro";
++  const status = connected === null ? "verificando…" : connected ? "conectada" : errorStatus || "com erro";
+   return <div className="emissor-connection-control" ref={root}>
+     <button ref={trigger} type="button" className={`emissor-connection ${connected === true ? "is-connected" : connected === false ? "is-error" : "is-checking"}`}
+       aria-label={`${label} ${status}`} aria-haspopup="menu" aria-expanded={open} disabled={!enabled}
+--- a/src/features/emissor/emissor-workspace.test.tsx
++++ b/src/features/emissor/emissor-workspace.test.tsx
+@@ -42,6 +42,32 @@
+ function renderWorkspace(active = true) { return render(<EmissorWorkspace application={application} active={active} onProtectedError={() => false} />); }
+ 
+ describe("EmissorWorkspace", () => {
++  it("identifies an extension owned by another session and retries only when requested", async () => {
++    const message = "Outra sessão do Emissor está usando a extensão. Feche o Emissor no HUB ou a outra janela do Emissor e clique em Tentar novamente.";
++    mocks.open.mockRejectedValueOnce({ code: "EXTENSION_IN_USE", message });
++    renderWorkspace();
++    const alert = await screen.findByRole("alert");
++    expect(within(alert).getByText("Extensão em uso por outra sessão")).toBeVisible();
++    expect(within(alert).getByText(message)).toBeVisible();
++    expect(screen.getByRole("button", { name: "Extensão em uso" })).toBeVisible();
++    expect(screen.getByRole("button", { name: "Emitir certidões" })).toBeDisabled();
++    expect(mocks.open).toHaveBeenCalledTimes(1);
++    await userEvent.click(within(alert).getByRole("button", { name: "Tentar novamente" }));
++    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
++    expect(await screen.findByRole("button", { name: "Extensão conectada" })).toBeVisible();
++    expect(screen.getByRole("button", { name: "Emitir certidões" })).toBeEnabled();
++    expect(mocks.open).toHaveBeenCalledTimes(2);
++  });
++
++  it("keeps unrelated engine failures distinct from extension ownership conflicts", async () => {
++    mocks.open.mockRejectedValueOnce({ code: "BRIDGE_CONFLICT", message: "A porta local está indisponível." });
++    renderWorkspace();
++    const alert = await screen.findByRole("alert");
++    expect(within(alert).getByText("Motor local indisponível")).toBeVisible();
++    expect(screen.getByRole("button", { name: "Extensão com erro" })).toBeVisible();
++    expect(screen.queryByText("Extensão em uso por outra sessão")).not.toBeInTheDocument();
++  });
++
+   it("opens Emissor TN directly and returns to its own menu", async () => {
+     renderWorkspace();
+     expect(await screen.findByRole("heading", { name: "Emissor TN", level: 1 })).toBeVisible();
+--- a/src/features/emissor/emissor-workspace.tsx
++++ b/src/features/emissor/emissor-workspace.tsx
+@@ -42,7 +42,8 @@
+   const [stage, setStage] = useState(0);
+   const [ready, setReady] = useState(false);
+   const [opening, setOpening] = useState(true);
+-  const [engineError, setEngineError] = useState("");
++  const [engineError, setEngineError] = useState<{ message: string; code?: string } | null>(null);
++  const extensionInUse = engineError?.code === "EXTENSION_IN_USE";
+   const [error, setError] = useState("");
+   const [message, setMessage] = useState("");
+   const [pending, setPending] = useState("");
+@@ -174,7 +175,7 @@
+     }
+     if (["engine.failed", "engine.closed", "engine.error"].includes(payload.event)) {
+       const failure = payload.data as { code: string; message: string };
+-      setReady(false); setEngineError(failure.message || "O motor local foi encerrado.");
++      setReady(false); setEngineError({ code: failure.code, message: failure.message || "O motor local foi encerrado." });
+       connectionGeneration.current++; setTri7Connected(false); setExtensionConnected(false);
+       setOwnerChoices(null);
+       setOperation(current => current && operationBusy(current) ? { ...current, state: current.kind === "ged" ? "uncertain" : "failed", error: failure, finishedAt: current.startedAt ? new Date().toISOString() : undefined } : current);
+@@ -182,7 +183,7 @@
+   }, [applyOperation]);
+ 
+   const openEngine = useCallback(async () => {
+-    setOpening(true); setEngineError(""); setError("");
++    setOpening(true); setEngineError(null); setError("");
+     connectionGeneration.current++; setTri7Connected(null); setExtensionConnected(null);
+     earlyEvents.current = [];
+     instanceId.current = "";
+@@ -196,7 +197,7 @@
+       setReady(true); applySnapshot(result.snapshot);
+       const initialCatalog = await EmissorApi.request<{ certificates: Certificate[] }>("catalog", { scope: "mixed" });
+       if (mounted.current) setCatalog(initialCatalog.certificates);
+-    } catch (failure) { if (mounted.current && !protectedError.current(failure)) { setEngineError(errorMessage(failure)); setReady(false); setTri7Connected(false); setExtensionConnected(false); } }
++    } catch (failure) { if (mounted.current && !protectedError.current(failure)) { setEngineError({ message: errorMessage(failure), code: typeof failure === "object" && failure && "code" in failure ? String(failure.code) : undefined }); setReady(false); setTri7Connected(false); setExtensionConnected(false); } }
+     finally { if (mounted.current) setOpening(false); }
+   }, [applySnapshot, handleEngineEvent]);
+ 
+@@ -384,11 +385,11 @@
+   return <section className="emissor-workspace" style={{ display: active ? undefined : "none" }} aria-label={application.name}>
+     <aside className="emissor-sidebar"><img src={application.iconPath} alt="" /><button aria-label="Voltar ao menu do Emissor" title="Voltar ao menu do Emissor" disabled={workflow === "launcher" || opening || Boolean(pending) || operationBusy(operation)} onClick={() => void resetToLauncher()}><HubIcon name="home" /></button>{sidebarControls}<span>{version}</span></aside>
+     <div className="emissor-shell"><header className="emissor-header"><div><span className="emissor-eyebrow">CERTIDÕES E DOCUMENTOS</span><h1>{application.name}</h1></div><div className="emissor-connections">
+-      <ConnectionStatus label="Extensão" connected={extensionConnected} action="Configurar extensão" enabled={ready && !pending} active={active} detail={extensionConnected === false ? "A extensão está desconectada. Confira a instalação e o Chrome." : undefined} onAction={() => { void execute("extension.setup"); }} />
++      <ConnectionStatus label="Extensão" connected={extensionConnected} errorStatus={extensionInUse ? "em uso" : undefined} action="Configurar extensão" enabled={ready && !pending} active={active} detail={extensionInUse ? engineError.message : extensionConnected === false ? "A extensão está desconectada. Confira a instalação e o Chrome." : undefined} onAction={() => { void execute("extension.setup"); }} />
+       <ConnectionStatus label="API Tri7" connected={tri7Connected} action="Credenciais Tri7" enabled={ready && !pending} active={active} detail={connectionMessage} onAction={() => void openCredentials()} />
+       </div></header>
+       {workflow !== "launcher" && !operationBusy(operation) ? <nav className="emissor-toolbar" aria-label="Navegação do Emissor"><button className="emissor-push-right emissor-home-action" disabled={Boolean(pending)} onClick={() => void resetToLauncher()}><HubIcon name="home" />Início do Emissor</button></nav> : null}
+-      {engineError ? <div className="emissor-engine-error" role="alert"><div><b>Motor local indisponível</b><p>{engineError}</p>{operation ? <p>Os resultados e arquivos produzidos foram preservados. Uma nova execução exige uma ação sua.</p> : null}</div><button disabled={opening} onClick={() => void openEngine()}>{opening ? "Preparando motor…" : "Reiniciar motor local"}</button></div> : null}
++      {engineError ? <div className="emissor-engine-error" role="alert"><div><b>{extensionInUse ? "Extensão em uso por outra sessão" : "Motor local indisponível"}</b><p>{engineError.message}</p>{operation ? <p>Os resultados e arquivos produzidos foram preservados. Uma nova execução exige uma ação sua.</p> : null}</div><button disabled={opening} onClick={() => void openEngine()}>{opening ? "Preparando motor…" : extensionInUse ? "Tentar novamente" : "Reiniciar motor local"}</button></div> : null}
+       {error && !credentialsOpen && !ownerChoices?.length ? <div role="alert" className="emissor-feedback is-error">{error}<button aria-label="Fechar mensagem de erro" onClick={() => setError("")}>×</button></div> : null}
+       {message ? <div role="status" className="emissor-feedback">{message}</div> : null}
+       <main className="emissor-content" aria-busy={opening || Boolean(pending)}>
