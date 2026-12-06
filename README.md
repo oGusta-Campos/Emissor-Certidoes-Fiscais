@@ -116,7 +116,9 @@ try {
 
 ## Atualizações e publicação
 
-O Emissor consulta a release estável do [repositório EmissorTN](https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases) ao iniciar. O ícone de setas circulares também faz a consulta. O manifesto é verificado com a chave pública Ed25519 incorporada. O aplicativo verifica tamanho, SHA-256 e runtime do executável antes da substituição. A instalação acontece mediante confirmação do usuário e preserva o executável anterior para recuperação.
+O Emissor consulta a release estável [deste repositório](https://github.com/oGusta-Campos/Emissor-Certidoes-Fiscais/releases) ao iniciar. O ícone de setas circulares também faz a consulta. O manifesto é verificado com a chave pública Ed25519 incorporada. O aplicativo verifica tamanho, SHA-256 e runtime do executável antes da substituição. A instalação acontece mediante confirmação do usuário e preserva o executável anterior para recuperação.
+
+As releases do canal original [EmissorTN](https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases) são copiadas para cá a cada hora pelo workflow [Espelhar releases do EmissorTN](.github/workflows/espelhar-releases.yml), que também pode ser executado manualmente na aba Actions. Os arquivos são copiados sem alteração, então a assinatura original continua válida. Instalações com versões anteriores a esta mudança continuam consultando o EmissorTN até instalarem uma versão que já aponte para este repositório.
 
 Para uma nova versão distribuída, sincronize os números do app e do motor descritos em [Atualizações do Emissor TN](docs/ATUALIZACOES-GITHUB.md). Se a extensão mudar, atualize sua versão em `automations/emissor-engine/extension/manifest.json` e a expectativa do teste correspondente. Rode os testes, escreva as notas em UTF-8 e use `scripts/PrepararRelease.ps1` na estação autorizada a assinar. Publique como uma release estável com tag `v<versão>` e os quatro arquivos gerados, o executável, `latest.json`, `latest.json.sig` e `update-public-key.hex`.
 

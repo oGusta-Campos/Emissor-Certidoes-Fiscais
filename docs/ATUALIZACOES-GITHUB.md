@@ -1,6 +1,29 @@
 # Atualizações do Emissor TN
 
-Canal público: https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases
+Canal consultado pelo aplicativo: https://github.com/oGusta-Campos/Emissor-Certidoes-Fiscais/releases
+
+Origem espelhada: https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases
+
+## Espelhamento
+
+O workflow `.github/workflows/espelhar-releases.yml` roda a cada hora (e pela aba
+Actions, em **Run workflow**) e executa `scripts/espelhar-releases.sh`. Para cada
+release publicada na origem que ainda não existe aqui, ele cria a release como
+rascunho com a mesma tag, título e notas, envia todos os arquivos (executável,
+`latest.json`, `latest.json.sig`, `update-public-key.hex`) e só então a publica.
+Releases já existentes não são recriadas nem sobrescritas; arquivos que faltarem
+são completados. No fim, a release que é a mais recente na origem é marcada como
+**latest** aqui, que é o endereço `releases/latest/download/latest.json` usado
+pelo aplicativo. Agendamentos do GitHub Actions só rodam a partir da branch padrão.
+
+O manifesto assinado das releases espelhadas continua apontando o executável no
+repositório original. O aplicativo aceita no campo `url` assinado tanto esse
+endereço quanto o deste repositório, mas sempre baixa o executável daqui, com o
+mesmo nome e tag. A segurança não depende do endereço: o arquivo baixado precisa
+ter o SHA-256 e o tamanho que estão no manifesto assinado, senão é descartado.
+
+Instalações com versões anteriores a esta mudança continuam consultando o
+repositório original até instalarem uma versão que já aponte para cá.
 
 O aplicativo consulta a publicação estável ao iniciar. A casinha continua sendo
 a única ação de início; o novo ícone de setas circulares na lateral permite

@@ -22,6 +22,24 @@ pub struct SignedRelease {
     pub signature: String,
 }
 
+/// Repositório cujas releases o Emissor consulta e de onde baixa o executável.
+pub const RELEASE_REPOSITORY: &str = "oGusta-Campos/Emissor-Certidoes-Fiscais";
+
+/// Repositórios aceitos no campo `url` do manifesto assinado. As releases do
+/// canal original são espelhadas sem alteração, então o manifesto assinado
+/// continua apontando para lá; o download é feito do `RELEASE_REPOSITORY`,
+/// e a integridade é garantida pelo SHA-256 e tamanho assinados.
+pub const SIGNED_URL_REPOSITORIES: [&str; 2] = [RELEASE_REPOSITORY, "ticartoriomorrinhos-dotcom/EmissorTN"];
+
+pub fn release_asset_url(repository: &str, version: &str) -> String {
+    format!("https://github.com/{repository}/releases/download/v{version}/Emissor-TN-{version}-Independente.exe")
+}
+
+/// Endereço do executável no repositório de releases configurado.
+pub fn download_url(manifest: &ReleaseManifest) -> String {
+    release_asset_url(RELEASE_REPOSITORY, &manifest.version)
+}
+
 pub const MAX_BINARY_BYTES: u64 = 300 * 1024 * 1024;
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 
@@ -44,9 +62,10 @@ pub fn verify_with_key(document: &str, signature: &str, current: &str, key: &[u8
     let manifest: ReleaseManifest = serde_json::from_str(document).map_err(|_| "Manifesto de atualização inválido.")?;
     let version = Version::parse(&manifest.version).map_err(|_| "Versão de atualização inválida.")?;
     let current = Version::parse(current).map_err(|_| "Versão atual inválida.")?;
-    let expected_url = format!("https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases/download/v{0}/Emissor-TN-{0}-Independente.exe", manifest.version);
+    let url_allowed = SIGNED_URL_REPOSITORIES.iter()
+        .any(|repository| manifest.url == release_asset_url(repository, &manifest.version));
     if manifest.schema != 1 || !version.pre.is_empty() || !version.build.is_empty()
-        || version.to_string() != manifest.version || manifest.url != expected_url
+        || version.to_string() != manifest.version || !url_allowed
         || manifest.size == 0 || manifest.size > MAX_BINARY_BYTES
         || manifest.sha256.len() != 64 || hex::decode(&manifest.sha256).is_err()
         || manifest.notes.len() > 16 * 1024 {
@@ -86,7 +105,7 @@ mod tests {
     fn fixture(version: &str) -> (ReleaseManifest, SigningKey) {
         (ReleaseManifest {
             schema: 1, version: version.into(),
-            url: format!("https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases/download/v{version}/Emissor-TN-{version}-Independente.exe"),
+            url: release_asset_url("ticartoriomorrinhos-dotcom/EmissorTN", version),
             sha256: hex::encode(Sha256::digest(b"new application")),
             size: 15, notes: "Atualização assinada".into(),
         }, SigningKey::from_bytes(&[7u8; 32]))
@@ -103,6 +122,17 @@ mod tests {
         assert_eq!(verified(&release, &key, "0.2.173").unwrap().unwrap().manifest.version, "0.2.174");
         assert!(verified(&release, &key, "0.2.174").unwrap().is_none());
         assert!(verified(&release, &key, "0.2.175").unwrap().is_none());
+    }
+
+    #[test]
+    fn accepts_manifests_signed_for_the_original_or_the_mirror_repository_and_downloads_from_the_mirror() {
+        for repository in SIGNED_URL_REPOSITORIES {
+            let (mut release, key) = fixture("0.2.180");
+            release.url = release_asset_url(repository, "0.2.180");
+            let accepted = verified(&release, &key, "0.2.179").unwrap().unwrap();
+            assert_eq!(download_url(&accepted.manifest),
+                "https://github.com/oGusta-Campos/Emissor-Certidoes-Fiscais/releases/download/v0.2.180/Emissor-TN-0.2.180-Independente.exe");
+        }
     }
 
     #[test]

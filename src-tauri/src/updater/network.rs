@@ -3,7 +3,7 @@ use reqwest::{blocking::{Client, Response}, redirect::Policy, StatusCode};
 use std::{fs::OpenOptions, io::{Read, Write}, path::Path, time::Duration};
 use url::Url;
 
-const MANIFEST_URL: &str = "https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases/latest/download/latest.json";
+const MANIFEST_URL: &str = "https://github.com/oGusta-Campos/Emissor-Certidoes-Fiscais/releases/latest/download/latest.json";
 
 pub fn read_limited(reader: impl Read, limit: u64) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
@@ -48,7 +48,7 @@ pub fn check(current: &str) -> Result<Option<SignedRelease>, String> {
 
 pub fn download(release: &SignedRelease, destination: &Path) -> Result<(), String> {
     let client = client(180)?;
-    let mut response = fetch(&client, &release.manifest.url)?;
+    let mut response = fetch(&client, &manifest::download_url(&release.manifest))?;
     if !response.status().is_success() { return Err("Não foi possível baixar esta atualização.".into()); }
     if response.content_length().is_some_and(|length| length != release.manifest.size) {
         return Err("O tamanho informado pelo servidor não corresponde à atualização.".into());
@@ -78,6 +78,11 @@ mod tests {
     fn accepts_bounded_responses_and_rejects_unbounded_payloads() {
         assert_eq!(read_limited(Cursor::new(b"signed"), 6).unwrap(), b"signed");
         assert!(read_limited(Cursor::new(b"oversize"), 6).is_err());
+    }
+
+    #[test]
+    fn manifest_comes_from_the_configured_release_repository() {
+        assert_eq!(MANIFEST_URL, format!("https://github.com/{}/releases/latest/download/latest.json", manifest::RELEASE_REPOSITORY));
     }
 
     #[test]

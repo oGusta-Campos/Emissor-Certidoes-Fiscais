@@ -15,7 +15,7 @@ from certidoes_app.windows_protection import protect
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PrivateFormat, PublicFormat, NoEncryption
 
-REPOSITORY = "ticartoriomorrinhos-dotcom/EmissorTN"
+REPOSITORY = "oGusta-Campos/Emissor-Certidoes-Fiscais"
 
 
 def signing_key() -> Ed25519PrivateKey:
