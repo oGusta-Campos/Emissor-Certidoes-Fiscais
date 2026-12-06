@@ -1,0 +1,22 @@
+<!doctype html>
+<html><body>
+  <form method="post" action="https://www.sefaz.go.gov.br/Certidao/Emissao/certidao.asp">
+    <select id="Certidao.Tipo" name="Certidao.Tipo"><option value="01">Dívida Ativa</option></select>
+    <input id="Certidao.TipoDocumentoCPF" name="Certidao.TipoDocumento" type="radio" value="1">
+    <input id="Certidao.NumeroDocumentoCPF" name="Certidao.NumeroDocumentoCPF">
+    <input id="Certidao.TipoDocumentoCNPJ" name="Certidao.TipoDocumento" type="radio" value="2">
+    <input id="Certidao.NumeroDocumentoCNPJ" name="Certidao.NumeroDocumentoCNPJ" hidden>
+    <input name="zion.OnSubmited" type="hidden" value="">
+    <input type="submit" value="Emitir">
+  </form>
+  <script>
+    window.cnpjOptionClicks = 0;
+    window.cnpjInputValues = [];
+    document.querySelector('#Certidao\\.TipoDocumentoCNPJ').addEventListener('click', () => {
+      window.cnpjOptionClicks += 1;
+    });
+    document.querySelector('#Certidao\\.NumeroDocumentoCPF').addEventListener('input', event => {
+      window.cnpjInputValues.push(event.target.value);
+    });
+  </script>
+</body></html>

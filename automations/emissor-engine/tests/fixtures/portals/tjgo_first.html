@@ -1,0 +1,24 @@
+<!doctype html>
+<html><body>
+  <form method="post" action="https://projudi.tjgo.jus.br/CertidaoNegativaPositivaPublica">
+    <input id="PaginaAtual" name="PaginaAtual" type="hidden" value="1">
+    <input name="PaginaAnterior" type="hidden" value="home">
+    <input name="TituloPagina" type="hidden" value="base">
+    <input id="TipoArea" name="TipoArea" type="hidden" value="">
+    <input id="Nome" name="Nome">
+    <input id="Cpf" name="Cpf">
+    <input id="NomeMae" name="NomeMae">
+    <input id="DataNascimento" name="DataNascimento">
+    <div id="divComarca" style="display: none">
+      <input id="Id_Comarca" name="Id_Comarca" type="hidden" value="">
+      <input id="Comarca" name="Comarca">
+    </div>
+    <input name="imgSubmeter" type="submit" value="Gerar Certidão" onclick="AlterarValue('PaginaAtual', '3')">
+    <input name="imgLimpar" type="submit" value="Limpar">
+  </form>
+  <script>
+    function AlterarValue(id, value) {
+      document.getElementById(id).value = value;
+    }
+  </script>
+</body></html>

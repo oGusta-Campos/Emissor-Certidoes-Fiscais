@@ -1,0 +1,55 @@
+# Atualizações do Emissor TN
+
+Canal público: https://github.com/ticartoriomorrinhos-dotcom/EmissorTN/releases
+
+O aplicativo consulta a publicação estável ao iniciar. A casinha continua sendo
+a única ação de início; o novo ícone de setas circulares na lateral permite
+consultar atualizações manualmente. A consulta automática sem internet é silenciosa.
+
+Uma nova versão gera um aviso com notas, **Atualizar e reiniciar** e **Agora não**.
+A atualização não interrompe solicitações, emissões ou operações do GED. O motor
+é encerrado apenas quando está ocioso. O executável é trocado por uma cópia auxiliar,
+depois que o processo original termina. A versão anterior fica preservada ao lado
+do executável, com nome `EmissorTN-anterior-<identificador>.exe`.
+
+## Preparar uma versão
+
+1. Atualizar a versão de `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`,
+   `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `engine-host.json`,
+   `pyproject.toml` e `certidoes_app/version.py`. Usar três números, como `0.2.175`.
+2. Executar os testes apropriados e corrigir falhas novas.
+3. Escrever as notas da versão em um arquivo UTF-8.
+4. Na raiz do projeto, executar:
+
+```powershell
+.\scripts\PrepararRelease.ps1 -NotesFile .\notas-da-versao.txt
+```
+
+5. Criar uma release **estável** com tag `v<versão>` e enviar somente os quatro
+   arquivos de `build/releases/v<versão>/`: executável, `latest.json`,
+   `latest.json.sig` e `update-public-key.hex`.
+6. Publicar a release após todos os uploads terminarem. Nunca substituir os
+   arquivos de uma versão já distribuída; incrementar o número em cada atualização.
+
+O repositório de distribuição não precisa receber o código-fonte deste projeto.
+
+## Assinatura e recuperação
+
+O manifesto é verificado com Ed25519 antes de confiar em versão, URL, tamanho ou
+hash. O download deve corresponder ao SHA256 e tamanho assinados; também passa
+pelo diagnóstico interno antes de qualquer substituição.
+
+A chave privada fica protegida por DPAPI em
+`%LOCALAPPDATA%/EmissorTN-build-tools/signing/update-key.dpapi`, fora do projeto.
+Ela depende deste usuário do Windows. Não enviar esse arquivo ao GitHub. A chave
+pública é `src-tauri/update-public-key.hex`; o preparo de release confere que ela
+corresponde à chave privada, evitando trocar a identidade de assinatura por acidente.
+
+Registros ficam em `%LOCALAPPDATA%/br.cartorio.emissortn/updates/transaction-*`.
+Falhas na instalação mantêm ou restauram o executável anterior. Falhas após o
+fechamento reabrem a versão anterior quando possível e apresentam uma mensagem.
+
+Limitações pequenas conhecidas desta primeira entrega: os arquivos temporários
+das transações concluídas são mantidos para diagnóstico; fechar o aviso durante
+uma consulta manual pendente pode fazer o aviso reaparecer quando ela termina.
+Nenhum desses casos instala uma versão sem ação do usuário.

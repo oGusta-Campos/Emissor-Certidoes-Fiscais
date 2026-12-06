@@ -1,0 +1,129 @@
+%USERPROFILE%\Documents\ChatGPT\Super emissor de certid�es\Emissor-TN-0.2.173\.venv\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+........................................................................ [ 45%]
+..................................................................F..... [ 60%]
+F..F................F.........FF...FF.....F..F.......F.................. [ 75%]
+...........s............................................F............... [ 90%]
+..FF.................................FF.........                         [100%]
+================================== FAILURES ===================================
+___________ test_eligible_items_omits_first_degree_only_for_company ___________
+tests\test_domain.py:90: in test_eligible_items_omits_first_degree_only_for_company
+    request = EmissionRequest(
+<string>:10: in __init__
+    ???
+src\certidoes_app\domain.py:426: in __post_init__
+    raise ValueError("As certid�es rurais n�o se aplicam a im�vel urbano")
+E   ValueError: As certid�es rurais n�o se aplicam a im�vel urbano
+___________ test_certificate_names_match_the_operational_file_names ___________
+tests\test_domain.py:177: in test_certificate_names_match_the_operational_file_names
+    assert [kind.value for kind in CertificateKind] == [
+E   AssertionError: assert ['FEDERAL', '...ROPERTY', ...] == ['1- CERTIDAO... IM�VEL', ...]
+E     
+E     At index 0 diff: 'FEDERAL' != '1- CERTIDAO DE D�BITO FEDERAL'
+E     Left contains 2 more items, first extra item: 'RURAL_ITR'
+E     Use -v to get more diff
+_____ test_certificate_selection_metadata_is_not_written_to_seller_folder _____
+tests\test_files.py:58: in test_certificate_selection_metadata_is_not_written_to_seller_folder
+    assert json.loads(manifest.read_text(encoding="utf-8"))["expected_numbers"] == [1]
+E   AssertionError: assert ['1'] == [1]
+E     
+E     At index 0 diff: '1' != 1
+E     Use -v to get more diff
+___________ test_ged_api_uploads_pdf_to_order_with_manual_approval ____________
+tests\test_ged_api.py:116: in test_ged_api_uploads_pdf_to_order_with_manual_approval
+    included = client.include_pdf(
+src\certidoes_app\ged_api.py:200: in include_pdf
+    raise GedApiError(
+E   certidoes_app.ged_api.GedApiError: A API recebeu o PDF, mas n�o confirmou a aprova��o. Confira o status no GED antes de tentar novamente.
+_ test_upload_requires_confirmation_of_the_requested_order_file_and_pending_status[changes9] _
+tests\test_ged_api.py:159: in test_upload_requires_confirmation_of_the_requested_order_file_and_pending_status
+    with pytest.raises(GedApiError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE GedApiError
+____ test_timeout_repeats_identical_upload_once_and_accepts_existing_link _____
+tests\test_ged_api.py:175: in test_timeout_repeats_identical_upload_once_and_accepts_existing_link
+    result = client.include_pdf("20272", 262, path, "CERTID�ES FISCAIS - JO�O TESTE")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\certidoes_app\ged_api.py:196: in include_pdf
+    raise GedApiError(
+E   certidoes_app.ged_api.GedApiError: Este PDF j� estava vinculado ao pedido, mas a API n�o confirmou a aprova��o. Confira o status no GED antes de tentar novamente.
+__ test_collect_orders_certificates_numerically_and_lists_missing_and_errors __
+tests\test_ged_pdf.py:32: in test_collect_orders_certificates_numerically_and_lists_missing_and_errors
+    assert [item.number for item in plan.files] == [2, 4, 8]
+E   AssertionError: assert ['2', '4', '8'] == [2, 4, 8]
+E     
+E     At index 0 diff: '2' != 2
+E     Use -v to get more diff
+__ test_collect_keeps_duplicate_certificate_numbers_in_stable_filename_order __
+tests\test_ged_pdf.py:51: in test_collect_keeps_duplicate_certificate_numbers_in_stable_filename_order
+    assert [(item.number, item.path.name) for item in plan.files] == [
+E   AssertionError: assert [('6', '6- CE...DAO TRF.pdf')] == [(6, '6- CERT...DAO TRF.pdf')]
+E     
+E     At index 0 diff: ('6', '6- CERTIDAO DEBITO IMOVEL (1).pdf') != (6, '6- CERTIDAO DEBITO IMOVEL (1).pdf')
+E     Use -v to get more diff
+____ test_prepares_every_pdf_in_numeric_order_and_warns_about_error_names _____
+tests\test_ged_preparation.py:39: in test_prepares_every_pdf_in_numeric_order_and_warns_about_error_names
+    assert document.plan.duplicate_numbers == (6,)
+E   AssertionError: assert ('6',) == (6,)
+E     
+E     At index 0 diff: '6' != 6
+E     Use -v to get more diff
+___ test_reuses_most_recent_prepared_pdf_when_old_runs_left_multiple_files ____
+tests\test_ged_preparation.py:88: in test_reuses_most_recent_prepared_pdf_when_old_runs_left_multiple_files
+    assert document.pdf_path == newer
+E   AssertionError: assert WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-gustavo.moreira/pytest-105/test_reuses_most_recent_prepar0/Pedido 1/Certid�es/MARIA/GED/CERTIDOES FISCAIS - MARIA (3).pdf') == WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-gustavo.moreira/pytest-105/test_reuses_most_recent_prepar0/Pedido 1/Certid�es/MARIA/GED/CERTIDOES FISCAIS - MARIA (2).pdf')
+E    +  where WindowsPath('%USERPROFILE%/AppData/Local/Temp/pytest-of-gustavo.moreira/pytest-105/test_reuses_most_recent_prepar0/Pedido 1/Certid�es/MARIA/GED/CERTIDOES FISCAIS - MARIA (3).pdf') = PreparedGedDocument(seller_name='MARIA', description='CERTID�ES FISCAIS - MARIA', seller_folder=WindowsPath('C:/Users/...st-105/test_reuses_most_recent_prepar0/Pedido 1/Certid�es/MARIA/GED/CERTIDOES FISCAIS - MARIA (3).pdf'), page_count=1)).pdf_path
+_______ test_ged_workflow_uploads_one_pdf_per_seller_without_approving ________
+tests\test_ged_workflow.py:86: in test_ged_workflow_uploads_one_pdf_per_seller_without_approving
+    assert result.approved_sellers == ()
+E   AssertionError: assert ('VENDEDOR A', 'VENDEDOR B') == ()
+E     
+E     Left contains 2 more items, first extra item: 'VENDEDOR A'
+E     Use -v to get more diff
+____________ test_portal_registry_contains_all_eight_certificates _____________
+tests\test_portals.py:123: in test_portal_registry_contains_all_eight_certificates
+    assert set(portals) == set(CertificateKind)
+E   AssertionError: assert {<Certificate..._FIRST'>, ...} == {<Certificate...AL_ITR'>, ...}
+E     
+E     Extra items in the right set:
+E     <CertificateKind.RURAL_CCIR: 'RURAL_CCIR'>
+E     <CertificateKind.RURAL_ITR: 'RURAL_ITR'>
+E     Use -v to get more diff
+_ test_scroll_arrow_is_found_from_scrollbar_borders_not_screen_coordinates[1] _
+tests\test_tri7_approval.py:70: in test_scroll_arrow_is_found_from_scrollbar_borders_not_screen_coordinates
+    from PIL import Image, ImageDraw
+E   ModuleNotFoundError: No module named 'PIL'
+_ test_scroll_arrow_is_found_from_scrollbar_borders_not_screen_coordinates[1.5] _
+tests\test_tri7_approval.py:70: in test_scroll_arrow_is_found_from_scrollbar_borders_not_screen_coordinates
+    from PIL import Image, ImageDraw
+E   ModuleNotFoundError: No module named 'PIL'
+_____________ test_grid_click_refuses_toolbar_under_target_point ______________
+tests\test_tri7_automation.py:564: in test_grid_click_refuses_toolbar_under_target_point
+    import win32gui
+E   ModuleNotFoundError: No module named 'win32gui'
+______ test_ocr_crops_before_recognition_and_restores_screen_coordinates ______
+tests\test_tri7_automation.py:585: in test_ocr_crops_before_recognition_and_restores_screen_coordinates
+    from PIL import Image, ImageGrab
+E   ModuleNotFoundError: No module named 'PIL'
+=========================== short test summary info ===========================
+FAILED tests/test_domain.py::test_eligible_items_omits_first_degree_only_for_company
+FAILED tests/test_domain.py::test_certificate_names_match_the_operational_file_names
+FAILED tests/test_files.py::test_certificate_selection_metadata_is_not_written_to_seller_folder
+FAILED tests/test_ged_api.py::test_ged_api_uploads_pdf_to_order_with_manual_approval
+FAILED tests/test_ged_api.py::test_upload_requires_confirmation_of_the_requested_order_file_and_pending_status[changes9]
+FAILED tests/test_ged_api.py::test_timeout_repeats_identical_upload_once_and_accepts_existing_link
+FAILED tests/test_ged_pdf.py::test_collect_orders_certificates_numerically_and_lists_missing_and_errors
+FAILED tests/test_ged_pdf.py::test_collect_keeps_duplicate_certificate_numbers_in_stable_filename_order
+FAILED tests/test_ged_preparation.py::test_prepares_every_pdf_in_numeric_order_and_warns_about_error_names
+FAILED tests/test_ged_preparation.py::test_reuses_most_recent_prepared_pdf_when_old_runs_left_multiple_files
+FAILED tests/test_ged_workflow.py::test_ged_workflow_uploads_one_pdf_per_seller_without_approving
+FAILED tests/test_portals.py::test_portal_registry_contains_all_eight_certificates
+FAILED tests/test_tri7_approval.py::test_scroll_arrow_is_found_from_scrollbar_borders_not_screen_coordinates[1]
+FAILED tests/test_tri7_approval.py::test_scroll_arrow_is_found_from_scrollbar_borders_not_screen_coordinates[1.5]
+FAILED tests/test_tri7_automation.py::test_grid_click_refuses_toolbar_under_target_point
+FAILED tests/test_tri7_automation.py::test_ocr_crops_before_recognition_and_restores_screen_coordinates
+16 failed, 463 passed, 1 skipped in 154.33s (0:02:34)

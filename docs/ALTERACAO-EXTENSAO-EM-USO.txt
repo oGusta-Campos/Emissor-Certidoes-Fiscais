@@ -1,0 +1,79 @@
+ALTERAÇÃO: ALERTA DE EXTENSÃO EM USO POR OUTRA SESSÃO
+04/12/2026 — Emissor TN independente
+
+Comportamento implementado no código
+- Ao reconhecer outra ponte do Emissor usando a porta local, a inicialização
+  retorna o código EXTENSION_IN_USE.
+- A interface mostra “Extensão em uso por outra sessão” e orienta fechar
+  qualquer outra instância que esteja utilizando a extensão antes de
+  clicar em “Tentar novamente”.
+- O indicador da conexão mostra “Extensão em uso”.
+- A tentativa de reconectar depende de um clique do usuário.
+- A outra sessão não é encerrada, autenticada nem alterada pelo diagnóstico.
+- A porta do servidor passa a ser exclusiva no Windows. Isso impede duas
+  instâncias de receberem partes diferentes da comunicação da extensão.
+- A detecção reconhece também a resposta da ponte do HUB antigo.
+- Serviços não identificados como Emissor mantêm o tratamento genérico.
+
+Verificações
+- Os testes novos reproduziram a falha antes da alteração: duas pontes
+  conseguiam abrir a mesma porta e o aviso específico não aparecia.
+- Interface: 43 testes aprovados e npm run build aprovado.
+- Suíte Python completa: 463 aprovados, 16 falhas e 1 ignorado.
+- Todas as falhas são as mesmas 16 já registradas na análise inicial:
+  12 divergências entre código e expectativas e 4 dependências ausentes.
+- A ponte e o protocolo de inicialização não apresentaram falhas.
+- Uma revisão independente não encontrou problemas acionáveis; verificou
+  o contrato Python/Rust/React e executou os cinco testes novos da ponte
+  no Windows, todos aprovados.
+- Detalhes e nomes das falhas existentes:
+  plans/2026-12-04-pytest-resultados.txt
+- Patch comparado ao ZIP original:
+  plans/2026-12-04-alerta-extensao.patch
+
+Arquivos de produção alterados
+- automations/emissor-engine/src/certidoes_app/extension/bridge.py
+- automations/emissor-engine/src/certidoes_app/hub_engine.py
+- src/features/emissor/emissor-connection-status.tsx
+- src/features/emissor/emissor-workspace.tsx
+
+Entrega atualizada após solicitação de recompilação em 04/12/2026
+Alteração de texto posterior à recompilação (ainda somente no código):
+“Feche qualquer outra instância que esteja utilizando a extensão e clique
+em Tentar novamente.” O usuário pediu para não recompilar essa alteração
+por enquanto; os executáveis abaixo conservam o texto anterior.
+
+O novo executável COM O ALERTA foi recompilado e está disponível em:
+%USERPROFILE%\Desktop\Emissor-TN-0.2.173-Recompilado.exe
+Cópia no projeto: build/Emissor-TN-0.2.173-Independente.exe
+O executável original da Área de Trabalho foi preservado sem alteração.
+
+Ferramentas preparadas:
+- Rust/Cargo 1.100.1, em %LOCALAPPDATA%/EmissorTN-build-tools/.
+- Visual Studio Build Tools 2022 (sem o editor Visual Studio), em
+  C:\BuildTools\EmissorTN, com MSVC 14.44 e Windows SDK 10.0.26100.0.
+
+Validação da recompilação:
+- Compilação nativa release otimizada aprovada.
+- 12 testes Rust aprovados, sem falhas.
+- Executável confirmado como Windows x64.
+- Diagnóstico --check-runtime aprovado (versão 0.2.173, protocolo 1).
+- Presença do arquivo atualizado do motor confirmada dentro do executável.
+- Motor empacotado testado em porta temporária: EXTENSION_IN_USE confirmado
+  sem conectar ou interromper a sessão proprietária.
+- Cópias da Área de Trabalho e do projeto conferidas por SHA256:
+  D642DC5CA93CAF95517C857AA86677876553603FF92B1C6D61E9E8A7DC3419E7
+- Logs e manifesto: build/cargo-release.log, build/cargo-tests.log,
+  build/runtime-check.json e build/recompilacao-validada.json.
+- A janela do novo aplicativo não foi aberta durante essa validação;
+  feche a versão anterior antes de abrir a recompilada.
+
+Para recompilar novamente, inicializar o ambiente PowerShell de C++ e
+adicionar o Rust instalado ao PATH desta sessão. Depois executar na raiz:
+  Import-Module 'C:\BuildTools\EmissorTN\Common7\Tools\Microsoft.VisualStudio.DevShell.dll'
+  Enter-VsDevShell -VsInstallPath 'C:\BuildTools\EmissorTN' -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+  $env:RUSTUP_HOME = Join-Path $env:LOCALAPPDATA 'EmissorTN-build-tools\rustup'
+  $env:CARGO_HOME = Join-Path $env:LOCALAPPDATA 'EmissorTN-build-tools\cargo'
+  $env:PATH = (Join-Path $env:CARGO_HOME 'bin') + ';' + $env:PATH
+  .\scripts\Compilar.ps1 -Python (Resolve-Path .\.venv\Scripts\python.exe).Path
+O script reempacota o motor e inclui a interface atualizada no executável.

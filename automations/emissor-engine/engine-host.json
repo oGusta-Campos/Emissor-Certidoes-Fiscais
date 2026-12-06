@@ -1,0 +1,6 @@
+{
+  "engine": "emissor",
+  "protocolVersion": 1,
+  "entrypoint": "EmissorEngine.exe",
+  "version": "0.2.179"
+}
